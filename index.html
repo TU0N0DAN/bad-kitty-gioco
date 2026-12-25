@@ -7032,14 +7032,26 @@ function pannelloGalera() {
 avvioGioco();
 
 </script>
-<div id="salvo" hidden style="position:fixed;left:50%;top:30%;transform:translateX(-50%);width:min(80vw,340px);box-sizing:border-box;padding:12px;background:#160d24;border:3px solid #ff5aa8;text-align:center;z-index:9;pointer-events:none"></div>
+<div id="salvo" hidden style="position:fixed;left:50%;top:27%;transform:translateX(-50%);width:min(84vw,340px);box-sizing:border-box;padding:8px 10px;background:#160d24;border:3px solid #ff5aa8;text-align:center;font-size:14px;line-height:1.35;z-index:9;pointer-events:none"></div>
 <script>
-/* la prima volta mette via tutto il gioco nel telefono; poi parte da lì, con o senza rete. L'icona sulla schermata Home ha una memoria sua: anche da lì la prima volta ci vuole la rete */
+/* mette via tutto il gioco nel telefono, poi parte da lì con o senza rete. Sul titolo c'è sempre scritto a che punto è. L'icona sulla schermata Home ha una memoria sua: anche da lì la prima volta ci vuole la rete */
 (() => {
-  if (!('serviceWorker' in navigator)) return;
-  const app = navigator.standalone || matchMedia('(display-mode: standalone)').matches, nuovo = !navigator.serviceWorker.controller, d = document.getElementById('salvo'), en = LINGUA === 'en';
-  const scrivi = (s, t) => { d.textContent = s; d.hidden = false; setTimeout(() => { d.hidden = true; }, t); };
-  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { if (nuovo) scrivi(app ? (en ? 'Saved on your phone. It now works offline.' : 'Salvato sul telefono. Ora funziona anche senza internet.') : (en ? 'Tap Share, then "Add to Home Screen". Then open it once from the icon.' : 'Tocca Condividi, poi "Aggiungi alla schermata Home". Poi aprilo una volta dall\'icona.'), 9000); }).catch(() => { if (navigator.onLine) scrivi(en ? 'Could not save the game on this phone.' : 'Non sono riuscita a salvare il gioco sul telefono.', 6000); });
+  const app = navigator.standalone || matchMedia('(display-mode: standalone)').matches, d = document.getElementById('salvo'), sw = navigator.serviceWorker;
+  let testo_ = null, colore = '#ffd23c'; const scrivi = (it, en, c) => { testo_ = [it, en]; colore = c; };
+  setInterval(() => { const v = !!testo_ && typeof stato !== 'undefined' && stato === 'titolo' && !document.getElementById('carica'); d.hidden = !v; if (v) { d.textContent = testo_[LINGUA === 'en' ? 1 : 0]; d.style.borderColor = colore; } }, 250);
+  /* si guarda nella dispensa davvero, invece di fidarsi */
+  const dentro = async () => { for (const n of await caches.keys()) if (n.startsWith('badkitty-') && await (await caches.open(n)).match('./')) return true; return false; };
+  const pronto = () => { if (app) { scrivi('PRONTO: funziona senza internet', 'READY: works offline', '#5ae08a'); setTimeout(() => { testo_ = null; }, 12000); } else scrivi('Ora: Condividi, poi "Aggiungi alla schermata Home". Poi aprilo dall\'icona con internet acceso.', 'Now: Share, then "Add to Home Screen". Then open it from the icon while online.', '#ff5aa8'); };
+  const no = e => scrivi('NON SALVATO: ' + e, 'NOT SAVED: ' + e, '#ff5050');
+  (async () => {
+    if (!sw || !window.caches) return no(app ? 'manca SW' : 'SW'); scrivi('Salvo il gioco... non chiudere', 'Saving the game... keep it open', '#ffd23c');
+    let e = 'tempo'; try { if (navigator.onLine || !sw.controller) await sw.register('sw.js'); } catch (x) { e = (x.name || '') + ' ' + (x.message || x); }
+    for (let i = 0; i < 90; i++) {
+      try { const r = await sw.getRegistration(); if (r && r.active && await dentro()) return pronto(); } catch (x) { e = (x.name || '') + ' ' + (x.message || x); }
+      if (i === 40) sw.register('sw.js').catch(x => { e = (x.name || '') + ' ' + (x.message || x); }); await new Promise(k => setTimeout(k, 1000));
+    }
+    no(e.slice(0, 90));
+  })();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 })();
 </script>
